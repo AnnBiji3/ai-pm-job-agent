@@ -20,9 +20,18 @@ load_dotenv()
 
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")  # use the same model as your aggregator
 MAX_STEPS = 15            # safety limit: stops runaway loops and protects the free tier
-MAX_TOKENS = 60000        # cost cap: total tokens allowed in one run
+MAX_TOKENS = 150000       # cost cap: total tokens allowed in one run
 PAUSE_SECONDS = 4         # stay under the free tier's requests-per-minute limit
-COMPANIES = ["anthropic", "stripe", "airbnb", "databricks", "figma"]
+
+
+def load_companies(path="companies.txt"):
+    """One Greenhouse board name per line. Lines starting with # are notes."""
+    with open(path, encoding="utf-8") as f:
+        return [line.split("#")[0].strip() for line in f
+                if line.split("#")[0].strip()]
+
+
+COMPANIES = load_companies()
 
 TARGET_ROLES = [
     "Project Management Intern",
@@ -47,7 +56,8 @@ If a search finds nothing useful, try other keywords or other companies.
 Skip roles that are not internships or that require a PhD.
 Job titles vary, e.g. "Product Manager Intern", "Associate Product Manager, Intern",
 "Technical Program Manager Intern". A good first search at each company is the keyword "intern",
-then judge each title yourself.
+then judge each title yourself. Only try other keywords at a company if "intern" gave unclear results,
+so you stay within your budget.
 Count a role as AI Product Management only if the description says the product is AI or ML;
 otherwise label it as plain Product Management.
 In the report, label each role with one of the four role types.
@@ -121,6 +131,20 @@ TOOLS = types.Tool(function_declarations=[
 
 # ---------- The agent loop ----------
 
+def ask_model(client, contents, config, log_path, tries=3, wait=20):
+    """Call the model, waiting and retrying if it is busy (503) or rate-limited (429)."""
+    for attempt in range(1, tries + 1):
+        try:
+            return client.models.generate_content(model=MODEL, contents=contents, config=config)
+        except (genai.errors.ServerError, genai.errors.ClientError) as e:
+            busy = getattr(e, "code", None) in (429, 503)
+            if not busy or attempt == tries:
+                raise
+            print(f"  Model busy ({e.code}). Waiting {wait}s, then retry {attempt + 1} of {tries}...")
+            log(log_path, {"event": "retry", "attempt": attempt, "error_code": e.code})
+            time.sleep(wait)
+
+
 def log(log_path, entry):
     with open(log_path, "a", encoding="utf-8") as f:
         f.write(json.dumps(entry) + "\n")
@@ -137,7 +161,7 @@ def run_agent():
     tokens_used = 0
 
     for step in range(1, MAX_STEPS + 1):
-        response = client.models.generate_content(model=MODEL, contents=contents, config=config)
+        response = ask_model(client, contents, config, log_path)
         usage = response.usage_metadata
         tokens_used += (usage.total_token_count or 0) if usage else 0
 

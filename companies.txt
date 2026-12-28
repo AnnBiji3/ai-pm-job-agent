@@ -1,0 +1,42 @@
+# One Greenhouse board name per line. Run check_companies.py to test them.
+# Anything after # is a note and is ignored.
+
+# AI and data
+anthropic
+databricks
+datadog
+mongodb
+samsara
+
+# Consumer tech
+airbnb
+pinterest
+reddit
+discord
+duolingo
+instacart
+lyft
+dropbox
+figma
+asana
+
+# Fintech
+stripe
+robinhood
+coinbase
+affirm
+brex
+chime
+gusto
+
+# Developer and cloud
+cloudflare
+gitlab
+twilio
+
+# Boston area
+toast
+klaviyo
+# hubspot  (not on Greenhouse)
+# wayfair  (not on Greenhouse)
+# draftkings  (not on Greenhouse)
