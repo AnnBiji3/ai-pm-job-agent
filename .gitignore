@@ -1,0 +1,5 @@
+.env
+resume.txt
+logs/
+.venv/
+__pycache__/
